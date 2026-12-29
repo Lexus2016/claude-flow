@@ -108,7 +108,7 @@ You'll be prompted for:
 
   Get your API key: https://openrouter.ai/keys
 
-  API Key: sk-or-v1-abc123def456...
+  API Key: <your OpenRouter key>
 
   Model configuration (press Enter for defaults)
 
@@ -188,6 +188,7 @@ claude -p "Hello!"
 | Provider | Model Selection | Cost | Setup | Popular For |
 |----------|-----------------|------|-------|------------|
 | **OpenRouter** | 200+ models from all providers | Varies | Easy | One API for everything |
+| **Cheaper Inference** | Claude Haiku, Sonnet, Opus | Varies by route | Easy | Native Messages API |
 | **DeepSeek** | V3.2, R1 (reasoning) | Cheapest | Easy | Cost-effective reasoning |
 | **OpenAI** | GPT-5.2, o3 | Premium | Easy | Cutting-edge models |
 | **Gemini** | Gemini 3.1 Pro / 3 Flash | Competitive | Easy | Fast inference |
@@ -259,6 +260,21 @@ claude-flow setup openrouter
 # Sonnet model: deepseek/deepseek-v3.2
 # Opus model: openai/gpt-5.2
 ```
+
+---
+
+### Cheaper Inference
+
+Run `claude-flow setup cheaper-inference` to save a dedicated key and select
+models. The defaults are `claude-haiku-5.5`, `claude-sonnet-5.5` and
+`claude-opus-5.5`. Use the setup prompts to override any tier if your key
+has a narrower model allowlist.
+
+For the standalone proxy or the JavaScript API, set
+`CHEAPER_INFERENCE_API_KEY`. The preset uses the
+[Messages endpoint](https://www.cheaperinference.com/docs) with
+`x-api-key` authentication. The base URL omits `/v1` because the proxy
+appends `/v1/messages`.
 
 ---
 
