@@ -101,6 +101,34 @@ assert(dsEnv.ANTHROPIC_API_KEY === "sk-test-456", "DeepSeek: sets API_KEY");
 assert(dsEnv.ANTHROPIC_AUTH_TOKEN === undefined, "DeepSeek: no AUTH_TOKEN");
 assert(dsEnv.ANTHROPIC_BASE_URL === "https://api.deepseek.com/anthropic", "DeepSeek: correct base URL");
 
+// Cheaper Inference speaks Messages directly and accepts x-api-key.
+const ciKey = process.env.CHEAPER_INFERENCE_API_KEY;
+const priorToken = process.env.ANTHROPIC_AUTH_TOKEN;
+try {
+  process.env.ANTHROPIC_AUTH_TOKEN = "other-provider";
+  delete process.env.CHEAPER_INFERENCE_API_KEY;
+  try {
+    buildEnv("cheaper-inference");
+    assert(false, "Cheaper Inference: requires a dedicated key");
+  } catch (err) {
+    assert(err.message.includes("CHEAPER_INFERENCE_API_KEY"), "Cheaper Inference: names its missing key");
+  }
+  process.env.CHEAPER_INFERENCE_API_KEY = "mock-ci";
+  const ci = mergeEnv("cheaper-inference");
+  assert(ci.ANTHROPIC_API_KEY === "mock-ci", "Cheaper Inference: reads its own key");
+  assert(ci.ANTHROPIC_AUTH_TOKEN === "", "Cheaper Inference: clears inherited bearer auth");
+  assert(ci.ANTHROPIC_BASE_URL + "/v1/messages" === "https://api.cheaperinference.com/v1/messages",
+    "Cheaper Inference: uses a single version prefix");
+  assert(ci.ANTHROPIC_DEFAULT_HAIKU_MODEL === "claude-haiku-5.5", "Cheaper Inference: Haiku tier");
+  assert(ci.ANTHROPIC_DEFAULT_SONNET_MODEL === "claude-sonnet-5.5", "Cheaper Inference: Sonnet tier");
+  assert(ci.ANTHROPIC_DEFAULT_OPUS_MODEL === "claude-opus-5.5", "Cheaper Inference: Opus tier");
+} finally {
+  if (ciKey === undefined) delete process.env.CHEAPER_INFERENCE_API_KEY;
+  else process.env.CHEAPER_INFERENCE_API_KEY = ciKey;
+  if (priorToken === undefined) delete process.env.ANTHROPIC_AUTH_TOKEN;
+  else process.env.ANTHROPIC_AUTH_TOKEN = priorToken;
+}
+
 // Custom models
 const customEnv = buildEnv("openrouter", {
   apiKey: "sk-or-test-789",
@@ -155,7 +183,7 @@ assert(shellOutput.includes("export ANTHROPIC_BASE_URL="), "Shell: includes BASE
 
 console.log("\nCritical behavior (the whole reason this package exists):");
 
-const env = buildEnv("openrouter", { apiKey: "sk-or-v1-real-key" });
+const env = buildEnv("openrouter", { apiKey: "mock-openrouter" });
 assert("ANTHROPIC_API_KEY" in env, "API_KEY key EXISTS in env object");
 assert(env.ANTHROPIC_API_KEY === "", "API_KEY value is empty string ''");
 assert(env.ANTHROPIC_API_KEY !== null, "API_KEY is NOT null");
@@ -673,6 +701,25 @@ async function runProxyTests() {
     method: "GET",
   });
   assert(resp4.status === 200, "Proxy: catchall returns 200");
+
+  // Verify the upstream credentials and path with a local Messages server.
+  const ciProxy = await createProxy({
+    targetUrl: `http://127.0.0.1:${mockPort}`,
+    ...getAuthConfig("cheaper-inference", "mock-ci"),
+  });
+  try {
+    const result = await request(ciProxy.port, {
+      headers: { "x-api-key": "client-key", "Authorization": "Bearer client-token" },
+      body: { model: getProvider("cheaper-inference").models.sonnet, messages: [{ role: "user", content: "hi" }] },
+    });
+    assert(result.status === 200, "Cheaper Inference: proxy returns the response");
+    assert(upstreamReceived.path === "/v1/messages", "Cheaper Inference: upstream Messages path");
+    assert(upstreamReceived.headers["x-api-key"] === "mock-ci", "Cheaper Inference: proxy replaces client key");
+    assert(!upstreamReceived.headers.authorization, "Cheaper Inference: no client bearer token forwarded");
+    assert(upstreamReceived.body.model === "claude-sonnet-5.5", "Cheaper Inference: forwards the selected model");
+  } finally {
+    await ciProxy.close();
+  }
 
   // Cleanup
   await proxy.close();
