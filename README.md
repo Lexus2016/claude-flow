@@ -194,6 +194,12 @@ claude -p "Hello!"
 | **Gemini** | Gemini 3.1 Pro / 3 Flash | Competitive | Easy | Fast inference |
 | **Custom** | Any Anthropic-compatible endpoint | Varies | Manual | Self-hosted, private clouds |
 
+**Protocol compatibility:**
+
+- `openrouter` and `deepseek`: entries for Anthropic-compatible endpoints. Verify model availability with the provider.
+- `openai` and `gemini`: configuration entries exist, but native protocol translation is not implemented.
+- `custom`: an HTTP(S) Anthropic-compatible endpoint with Bearer authentication.
+
 ---
 
 ## Provider Details
