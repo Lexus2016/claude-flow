@@ -189,6 +189,7 @@ claude -p "Hello!"
 |----------|-----------------|------|-------|------------|
 | **OpenRouter** | 200+ models from all providers | Varies | Easy | One API for everything |
 | **Cheaper Inference** | Claude Haiku, Sonnet, Opus | Varies by route | Easy | Native Messages API |
+| **MartLLM** | DeepSeek V4, GLM, Kimi, Qwen, Gemini (no Claude) | Per model | Easy | One key, native Messages API |
 | **DeepSeek** | V3.2, R1 (reasoning) | Cheapest | Easy | Cost-effective reasoning |
 | **OpenAI** | GPT-5.2, o3 | Premium | Easy | Cutting-edge models |
 | **Gemini** | Gemini 3.1 Pro / 3 Flash | Competitive | Easy | Fast inference |
@@ -281,6 +282,23 @@ For the standalone proxy or the JavaScript API, set
 [Messages endpoint](https://www.cheaperinference.com/docs) with
 `x-api-key` authentication. The base URL omits `/v1` because the proxy
 appends `/v1/messages`.
+
+---
+
+### MartLLM
+
+Run `claude-flow setup martllm` to save a dedicated key and select models.
+The defaults are `deepseek/deepseek-v4-flash` (haiku) and
+`deepseek/deepseek-v4-pro` (sonnet and opus). Any chat model on the
+[models list](https://api.martllm.com/v1/models) whose endpoints include
+`/v1/messages` and that can call tools works for a tier. MartLLM does not
+sell Claude models, so a request for one answers `404 model_not_found`.
+
+For the standalone proxy or the JavaScript API, set `MARTLLM_API_KEY` (keys
+start with `mart_`, [make one here](https://martllm.com/dashboard/keys)).
+The preset sends the key as a Bearer token, and the base URL omits `/v1`
+because the proxy appends `/v1/messages`. Setup guide:
+[martllm.com/docs/claude-code](https://martllm.com/docs/claude-code).
 
 ---
 
