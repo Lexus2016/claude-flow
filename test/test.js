@@ -129,6 +129,35 @@ try {
   else process.env.ANTHROPIC_AUTH_TOKEN = priorToken;
 }
 
+// MartLLM speaks Messages directly and takes its key as a Bearer token.
+const martKey = process.env.MARTLLM_API_KEY;
+try {
+  delete process.env.MARTLLM_API_KEY;
+  try {
+    buildEnv("martllm");
+    assert(false, "MartLLM: requires a dedicated key");
+  } catch (err) {
+    assert(err.message.includes("MARTLLM_API_KEY"), "MartLLM: names its missing key");
+  }
+  process.env.MARTLLM_API_KEY = "mock-mart";
+  const mart = mergeEnv("martllm");
+  assert(mart.ANTHROPIC_AUTH_TOKEN === "mock-mart", "MartLLM: reads its own key as AUTH_TOKEN");
+  assert(mart.ANTHROPIC_API_KEY === "", "MartLLM: API_KEY is empty string");
+  assert(mart.ANTHROPIC_BASE_URL + "/v1/messages" === "https://api.martllm.com/v1/messages",
+    "MartLLM: uses a single version prefix");
+  assert(mart.ANTHROPIC_DEFAULT_HAIKU_MODEL === "deepseek/deepseek-v4-flash", "MartLLM: Haiku tier");
+  assert(mart.ANTHROPIC_DEFAULT_SONNET_MODEL === "deepseek/deepseek-v4-pro", "MartLLM: Sonnet tier");
+  assert(mart.ANTHROPIC_DEFAULT_OPUS_MODEL === "deepseek/deepseek-v4-pro", "MartLLM: Opus tier");
+  const martAuth = getAuthConfig("martllm", "mock-mart");
+  assert(martAuth.authHeader === "Authorization" && martAuth.authValue === "Bearer mock-mart",
+    "MartLLM: proxy sends a Bearer token");
+  assert(getProvider("martllm").popularModels.every((m) => !m.id.includes("claude")),
+    "MartLLM: suggests no Claude model (MartLLM does not sell them)");
+} finally {
+  if (martKey === undefined) delete process.env.MARTLLM_API_KEY;
+  else process.env.MARTLLM_API_KEY = martKey;
+}
+
 // Custom models
 const customEnv = buildEnv("openrouter", {
   apiKey: "sk-or-test-789",
@@ -719,6 +748,24 @@ async function runProxyTests() {
     assert(upstreamReceived.body.model === "claude-sonnet-5.5", "Cheaper Inference: forwards the selected model");
   } finally {
     await ciProxy.close();
+  }
+
+  // MartLLM through the proxy: the provider's Bearer token replaces the client's.
+  const martProxy = await createProxy({
+    targetUrl: `http://127.0.0.1:${mockPort}`,
+    ...getAuthConfig("martllm", "mock-mart"),
+  });
+  try {
+    const result = await request(martProxy.port, {
+      headers: { "Authorization": "Bearer client-token" },
+      body: { model: getProvider("martllm").models.sonnet, messages: [{ role: "user", content: "hi" }] },
+    });
+    assert(result.status === 200, "MartLLM: proxy returns the response");
+    assert(upstreamReceived.path === "/v1/messages", "MartLLM: upstream Messages path");
+    assert(upstreamReceived.headers.authorization === "Bearer mock-mart", "MartLLM: proxy replaces client token");
+    assert(upstreamReceived.body.model === "deepseek/deepseek-v4-pro", "MartLLM: forwards the selected model");
+  } finally {
+    await martProxy.close();
   }
 
   // Cleanup
