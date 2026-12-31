@@ -295,10 +295,10 @@ The defaults are `deepseek/deepseek-v4-flash` (haiku) and
 sell Claude models, so a request for one answers `404 model_not_found`.
 
 For the standalone proxy or the JavaScript API, set `MARTLLM_API_KEY` (keys
-start with `mart_`, [make one here](https://martllm.com/signup?ref=agent:claude-flow&next=/dashboard/keys)).
+start with `mart_`, [make one here](https://martllm.com/dashboard/keys)).
 The preset sends the key as a Bearer token, and the base URL omits `/v1`
 because the proxy appends `/v1/messages`. Setup guide:
-[martllm.com/docs/claude-code](https://martllm.com/docs/claude-code?ref=agent:claude-flow).
+[martllm.com/docs/claude-code](https://martllm.com/docs/claude-code).
 
 ---
 
