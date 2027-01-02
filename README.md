@@ -190,6 +190,7 @@ claude -p "Hello!"
 | **OpenRouter** | 200+ models from all providers | Varies | Easy | One API for everything |
 | **Cheaper Inference** | Claude Haiku, Sonnet, Opus | Varies by route | Easy | Native Messages API |
 | **MartLLM** | DeepSeek V4, GLM, Kimi, Qwen, Gemini (no Claude) | Per model | Easy | One key, native Messages API |
+| **AI API (aiapi.network)** | Claude, GPT, GLM, Gemini, Kimi | Per model, prepaid | Easy | One key, native Messages API |
 | **DeepSeek** | V3.2, R1 (reasoning) | Cheapest | Easy | Cost-effective reasoning |
 | **OpenAI** | GPT-5.2, o3 | Premium | Easy | Cutting-edge models |
 | **Gemini** | Gemini 3.1 Pro / 3 Flash | Competitive | Easy | Fast inference |
@@ -299,6 +300,18 @@ start with `mart_`, [make one here](https://martllm.com/dashboard/keys)).
 The preset sends the key as a Bearer token, and the base URL omits `/v1`
 because the proxy appends `/v1/messages`. Setup guide:
 [martllm.com/docs/claude-code](https://martllm.com/docs/claude-code).
+
+### AI API (aiapi.network)
+
+Run `claude-flow setup aiapi-network` to save a dedicated key and select models.
+The defaults are `claude-haiku-5.5`, `claude-sonnet-5.6` and `claude-opus-5.6`.
+Any [text model](https://aiapi.network/models) that can call tools can be set
+for a tier, but Claude Code is made for Claude models and others can work less well.
+
+For the standalone proxy or the JavaScript API, set `AIAPI_NETWORK_API_KEY` (keys
+start with `aiapi_`, [make one here](https://aiapi.network/keys)). The preset
+sends the key as `x-api-key`, and the base URL omits `/v1` because the proxy
+appends `/v1/messages`.
 
 ---
 

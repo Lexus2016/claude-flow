@@ -158,6 +158,34 @@ try {
   else process.env.MARTLLM_API_KEY = martKey;
 }
 
+// AI API (aiapi.network) speaks Messages directly and accepts x-api-key.
+const aiapiKey = process.env.AIAPI_NETWORK_API_KEY;
+const aiapiPriorToken = process.env.ANTHROPIC_AUTH_TOKEN;
+try {
+  delete process.env.AIAPI_NETWORK_API_KEY;
+  try {
+    buildEnv("aiapi-network");
+    assert(false, "AI API: requires a dedicated key");
+  } catch (err) {
+    assert(err.message.includes("AIAPI_NETWORK_API_KEY"), "AI API: names its missing key");
+  }
+  process.env.AIAPI_NETWORK_API_KEY = "mock-aiapi";
+  process.env.ANTHROPIC_AUTH_TOKEN = "other-provider-token";
+  const aiapi = mergeEnv("aiapi-network");
+  assert(aiapi.ANTHROPIC_API_KEY === "mock-aiapi", "AI API: reads its own key");
+  assert(aiapi.ANTHROPIC_AUTH_TOKEN === "", "AI API: clears inherited bearer auth");
+  assert(aiapi.ANTHROPIC_BASE_URL + "/v1/messages" === "https://api.aiapi.network/v1/messages",
+    "AI API: uses a single version prefix");
+  assert(aiapi.ANTHROPIC_DEFAULT_HAIKU_MODEL === "claude-haiku-5.5", "AI API: Haiku tier");
+  assert(aiapi.ANTHROPIC_DEFAULT_SONNET_MODEL === "claude-sonnet-5.6", "AI API: Sonnet tier");
+  assert(aiapi.ANTHROPIC_DEFAULT_OPUS_MODEL === "claude-opus-5.6", "AI API: Opus tier");
+} finally {
+  if (aiapiKey === undefined) delete process.env.AIAPI_NETWORK_API_KEY;
+  else process.env.AIAPI_NETWORK_API_KEY = aiapiKey;
+  if (aiapiPriorToken === undefined) delete process.env.ANTHROPIC_AUTH_TOKEN;
+  else process.env.ANTHROPIC_AUTH_TOKEN = aiapiPriorToken;
+}
+
 // Custom models
 const customEnv = buildEnv("openrouter", {
   apiKey: "sk-or-test-789",
@@ -766,6 +794,25 @@ async function runProxyTests() {
     assert(upstreamReceived.body.model === "deepseek/deepseek-v4-pro", "MartLLM: forwards the selected model");
   } finally {
     await martProxy.close();
+  }
+
+  // AI API through the proxy: its key replaces the client's, no bearer token passes.
+  const aiapiProxy = await createProxy({
+    targetUrl: `http://127.0.0.1:${mockPort}`,
+    ...getAuthConfig("aiapi-network", "mock-aiapi"),
+  });
+  try {
+    const result = await request(aiapiProxy.port, {
+      headers: { "Authorization": "Bearer client-token", "x-api-key": "client-key" },
+      body: { model: getProvider("aiapi-network").models.sonnet, messages: [{ role: "user", content: "hi" }] },
+    });
+    assert(result.status === 200, "AI API: proxy returns the response");
+    assert(upstreamReceived.path === "/v1/messages", "AI API: upstream Messages path");
+    assert(upstreamReceived.headers["x-api-key"] === "mock-aiapi", "AI API: proxy replaces client key");
+    assert(!upstreamReceived.headers.authorization, "AI API: no client bearer token forwarded");
+    assert(upstreamReceived.body.model === "claude-sonnet-5.6", "AI API: forwards the selected model");
+  } finally {
+    await aiapiProxy.close();
   }
 
   // Cleanup
